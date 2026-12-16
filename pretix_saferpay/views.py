@@ -65,29 +65,38 @@ def handle_transaction_result(payment):
         OrderPayment.PAYMENT_STATE_CONFIRMED,
         OrderPayment.PAYMENT_STATE_REFUNDED,
     ):
-        payment.order.log_action("pretix_saferpay.event.authorized")
-        req = pprov._post(
-            "Payment/v1/Transaction/Capture",
-            json={
-                "RequestHeader": {
-                    "SpecVersion": __spec_version__,
-                    "CustomerId": pprov.settings.customer_id,
-                    "RequestId": str(uuid.uuid4()),
-                    "RetryIndicator": 0,
+        try:
+            payment.order.log_action("pretix_saferpay.event.authorized")
+            req = pprov._post(
+                "Payment/v1/Transaction/Capture",
+                json={
+                    "RequestHeader": {
+                        "SpecVersion": __spec_version__,
+                        "CustomerId": pprov.settings.customer_id,
+                        "RequestId": str(uuid.uuid4()),
+                        "RetryIndicator": 0,
+                    },
+                    "TransactionReference": {
+                        "TransactionId": payment.info_data.get("Id")
+                    },
                 },
-                "TransactionReference": {"TransactionId": payment.info_data.get("Id")},
-            },
-        )
-        req.raise_for_status()
-        data = req.json()
-        if data["Status"] == "CAPTURED":
-            payment.order.log_action("pretix_saferpay.event.captured")
-            trans["Status"] = "CAPTURED"
-            trans["CaptureId"] = data["CaptureId"]
-            payment.info = json.dumps(trans)
-            payment.save(update_fields=["info"])
-            payment.confirm()
-
+            )
+            req.raise_for_status()
+            data = req.json()
+            if data["Status"] == "CAPTURED":
+                payment.order.log_action("pretix_saferpay.event.captured")
+                trans["Status"] = "CAPTURED"
+                trans["CaptureId"] = data["CaptureId"]
+                payment.info = json.dumps(trans)
+                payment.save(update_fields=["info"])
+                payment.confirm()
+        except requests.exceptions.RequestException as e:
+            if e.response:
+                info = payment.info_data
+                info["error"] = e.response.json()
+                payment.info = json.dumps(info)
+                payment.save(update_fields=["info"])
+            raise e
     elif trans.get("Status") == "CAPTURED" and payment.state not in (
         OrderPayment.PAYMENT_STATE_CONFIRMED,
         OrderPayment.PAYMENT_STATE_REFUNDED,
@@ -149,7 +158,11 @@ def capture(payment: OrderPayment):
             )
         )
     except requests.exceptions.RequestException as e:
-        payment.fail(log_data={"reason": str(e)})
+        info = payment.info_data
+        if e.response:
+            info["error"] = e.response.json()
+
+        payment.fail(log_data={"reason": str(e)}, info=info)
         raise PaymentException(
             _(
                 "We had trouble communicating with Saferpay. Please try again and get in touch "
@@ -248,13 +261,9 @@ class LegacyWebhookView(View):
     # TODO: remove after pretix 2027.06
 
     def get(self, request, *args, **kwargs):
-        if kwargs.get("action") == "success":
-            from .tasks import capture_task
+        from .tasks import capture_task
 
-            capture_task.apply_async(args=(self.payment.pk,), countdown=30)
-        elif kwargs.get("action") == "fail":
-            self.payment.fail(log_data={"reason": "Webhook called with action=fail"})
-
+        capture_task.apply_async(args=(self.payment.pk,), countdown=30)
         return HttpResponse(status=200)
 
     @cached_property
@@ -272,13 +281,9 @@ class WebhookView(SaferpayOrderView, View):
         return f"plugins:pretix_saferpay:webhook:{self.kwargs['action']}:{self.kwargs['payment']}"
 
     def get(self, request, *args, **kwargs):
-        if kwargs.get("action") == "success":
-            from .tasks import capture_task
+        from .tasks import capture_task
 
-            capture_task.apply_async(args=(self.payment.pk,), countdown=30)
-        elif kwargs.get("action") == "fail":
-            self.payment.fail(log_data={"reason": "Webhook called with action=fail"})
-
+        capture_task.apply_async(args=(self.payment.pk,), countdown=30)
         return HttpResponse(status=200)
 
     @cached_property
