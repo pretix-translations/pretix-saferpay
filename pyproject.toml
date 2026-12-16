@@ -23,6 +23,11 @@ pretix_saferpay = "pretix_saferpay:PretixPluginMeta"
 [project.entry-points."distutils.commands"]
 build = "pretix_plugin_build.build:CustomBuild"
 
+[project.optional-dependencies]
+dev = [
+    "black"
+]
+
 [build-system]
 requires = [
     "setuptools",

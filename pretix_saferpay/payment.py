@@ -1,19 +1,18 @@
 import json
 import logging
-from decimal import Decimal
-
 import requests
 import uuid
 from collections import OrderedDict
+from decimal import Decimal
 from django import forms
 from django.conf import settings
 from django.core import signing
 from django.http import HttpRequest
 from django.template.loader import get_template
-from django.utils.translation import gettext_lazy as _, pgettext, gettext
+from django.utils.translation import gettext, gettext_lazy as _, pgettext
 from pretix.base.decimal import round_decimal
 from pretix.base.forms import SecretKeySettingsField
-from pretix.base.models import Event, OrderPayment, OrderRefund, Order
+from pretix.base.models import Event, Order, OrderPayment, OrderRefund
 from pretix.base.payment import BasePaymentProvider, PaymentException
 from pretix.base.settings import SettingsSandbox
 from pretix.multidomain.urlreverse import build_absolute_uri
@@ -224,8 +223,8 @@ class SaferpaySettingsHolder(BasePaymentProvider):
                     forms.BooleanField(
                         label=_("Wero"),
                         required=False,
-                    )
-                )
+                    ),
+                ),
             ]
             + list(super().settings_form_fields.items())
         )
@@ -614,7 +613,9 @@ class SaferpayMethod(BasePaymentProvider):
                     kwargs={
                         "order": payment.order.code,
                         "payment": payment.pk,
-                        "hash": payment.order.tagged_secret(f"plugins:pretix_saferpay:return:{payment.pk}"),
+                        "hash": payment.order.tagged_secret(
+                            f"plugins:pretix_saferpay:return:{payment.pk}"
+                        ),
                     },
                 ),
             },
@@ -633,7 +634,9 @@ class SaferpayMethod(BasePaymentProvider):
                 "order": payment.order.code,
                 "payment": payment.pk,
                 "action": action,
-                "hash": payment.order.tagged_secret(f"plugins:pretix_saferpay:webhook:{action}:{payment.pk}"),
+                "hash": payment.order.tagged_secret(
+                    f"plugins:pretix_saferpay:webhook:{action}:{payment.pk}"
+                ),
             },
         )
 

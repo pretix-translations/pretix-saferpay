@@ -1,7 +1,7 @@
 from django.urls import include, path
 from pretix.multidomain import event_url
 
-from .views import ReturnView, LegacyWebhookView, WebhookView, redirect_view
+from .views import LegacyWebhookView, ReturnView, WebhookView, redirect_view
 
 event_patterns = [
     path(

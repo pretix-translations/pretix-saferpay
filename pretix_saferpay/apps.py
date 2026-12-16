@@ -27,7 +27,7 @@ class PluginApp(AppConfig):
                 "Sometimes also referred to as PAYONE. Use this extension, if PAYONE has provided you with a "
                 "<em>Customer ID</em>."
             )
-            t += '</div>'
+            t += "</div>"
 
             return t
 
