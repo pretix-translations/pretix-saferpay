@@ -203,8 +203,7 @@ class ReturnView(SaferpayOrderView, View):
             OrderPayment.PAYMENT_STATE_CANCELED,
         ):
             try:
-                pass
-                # capture(self.payment)
+                capture(self.payment)
             except PaymentException as e:
                 messages.error(self.request, str(e))
             except LockTimeoutException:
