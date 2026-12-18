@@ -90,8 +90,11 @@ def handle_transaction_result(payment):
                 payment.info = json.dumps(trans)
                 payment.save(update_fields=["info"])
                 payment.confirm()
-        except requests.exceptions.RequestException as e:
-            if e.response:
+        except (
+            requests.exceptions.RequestException,
+            requests.exceptions.HTTPError,
+        ) as e:
+            if e.response is not None:
                 info = payment.info_data
                 info["error"] = e.response.json()
                 payment.info = json.dumps(info)
@@ -147,22 +150,14 @@ def capture(payment: OrderPayment):
         else:
             raise PaymentException("Unknown payment state")
 
-    except requests.exceptions.HTTPError as e:
-        payment.fail(
-            log_data={"code": e.response.status_code, "reason": e.response.text}
-        )
-        raise PaymentException(
-            _(
-                "We had trouble communicating with Saferpay. Please try again and get in touch "
-                "with us if this problem persists."
-            )
-        )
-    except requests.exceptions.RequestException as e:
+    except (requests.exceptions.RequestException, requests.exceptions.HTTPError) as e:
         info = payment.info_data
-        if e.response:
+        if e.response is not None:
             info["error"] = e.response.json()
-
-        payment.fail(log_data={"reason": str(e)}, info=info)
+            log_data = {"code": e.response.status_code, "reason": e.response.text}
+        else:
+            log_data = {"reason": str(e)}
+        payment.fail(log_data=log_data, info=info)
         raise PaymentException(
             _(
                 "We had trouble communicating with Saferpay. Please try again and get in touch "
@@ -208,7 +203,8 @@ class ReturnView(SaferpayOrderView, View):
             OrderPayment.PAYMENT_STATE_CANCELED,
         ):
             try:
-                capture(self.payment)
+                pass
+                # capture(self.payment)
             except PaymentException as e:
                 messages.error(self.request, str(e))
             except LockTimeoutException:
