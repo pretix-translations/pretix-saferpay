@@ -10,11 +10,22 @@ logger = logging.getLogger(__name__)
 @receiver(register_payment_providers, dispatch_uid="payment_saferpay")
 def register_payment_provider(sender, **kwargs):
     from .payment import (
-        SaferpayBancontact, SaferpayCC, SaferpayEPrzelewy, SaferpayEPS,
-        SaferpayGiropay, SaferpayIdeal, SaferpayPaydirekt, SaferpayPayPal,
-        SaferpayPostfinanceCard, SaferpayPostfinancePay, SaferpayPostfinanceEfinance,
-        SaferpaySepadebit, SaferpaySettingsHolder, SaferpaySofort,
-        SaferpayTwint, SaferpayWero,
+        SaferpayBancontact,
+        SaferpayCC,
+        SaferpayEPrzelewy,
+        SaferpayEPS,
+        SaferpayGiropay,
+        SaferpayIdeal,
+        SaferpayPaydirekt,
+        SaferpayPayPal,
+        SaferpayPostfinanceCard,
+        SaferpayPostfinanceEfinance,
+        SaferpayPostfinancePay,
+        SaferpaySepadebit,
+        SaferpaySettingsHolder,
+        SaferpaySofort,
+        SaferpayTwint,
+        SaferpayWero,
     )
 
     return [

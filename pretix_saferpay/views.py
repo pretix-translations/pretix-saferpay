@@ -1,4 +1,3 @@
-import hashlib
 import json
 import logging
 import requests
@@ -18,6 +17,7 @@ from pretix.base.models import Order, OrderPayment, Quota
 from pretix.base.payment import PaymentException
 from pretix.base.services.locking import LockTimeoutException
 from pretix.multidomain.urlreverse import build_absolute_uri, eventreverse
+
 from . import __spec_version__
 
 logger = logging.getLogger(__name__)
@@ -26,7 +26,10 @@ logger = logging.getLogger(__name__)
 @xframe_options_exempt
 def redirect_view(request, *args, **kwargs):
     try:
-        data = signing.loads(request.GET.get("data", ""), salt="plugins:saferpay:redirect:safe-redirect-data")
+        data = signing.loads(
+            request.GET.get("data", ""),
+            salt="plugins:saferpay:redirect:safe-redirect-data",
+        )
     except signing.BadSignature:
         return HttpResponseBadRequest("Invalid parameter")
 
@@ -159,7 +162,9 @@ class SaferpayOrderView:
     def dispatch(self, request, *args, **kwargs):
         try:
             self.order = request.event.orders.get_with_secret_check(
-                code=kwargs["order"], received_secret=kwargs["hash"], tag=self.tag_for_secret(),
+                code=kwargs["order"],
+                received_secret=kwargs["hash"],
+                tag=self.tag_for_secret(),
             )
         except Order.DoesNotExist:
             raise Http404("")
@@ -181,7 +186,7 @@ class SaferpayOrderView:
 @method_decorator(xframe_options_exempt, "dispatch")
 class ReturnView(SaferpayOrderView, View):
     def tag_for_secret(self):
-        return f'plugins:pretix_saferpay:return:{self.kwargs['payment']}'
+        return f"plugins:pretix_saferpay:return:{self.kwargs['payment']}"
 
     def get(self, request, *args, **kwargs):
         if self.payment.state not in (
@@ -264,7 +269,7 @@ class LegacyWebhookView(View):
 @method_decorator(csrf_exempt, "dispatch")
 class WebhookView(SaferpayOrderView, View):
     def tag_for_secret(self):
-        return f'plugins:pretix_saferpay:webhook:{self.kwargs['action']}:{self.kwargs['payment']}'
+        return f"plugins:pretix_saferpay:webhook:{self.kwargs['action']}:{self.kwargs['payment']}"
 
     def get(self, request, *args, **kwargs):
         if kwargs.get("action") == "success":
